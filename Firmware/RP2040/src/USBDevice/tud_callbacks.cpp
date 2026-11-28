@@ -9,6 +9,7 @@
 #include "Diagnostics/Diagnostics.h"
 #include "USBDevice/DeviceManager.h"
 #include "USBDevice/DeviceDriver/DeviceDriverTypes.h"
+#include "USBDevice/HostCommand.h"
 
 #if defined(CONFIG_EN_BLUETOOTH) && defined(CONFIG_TARGET_PICO_W)
 #include "Bluepad32/Bluepad32.h"
@@ -42,6 +43,8 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_requ
 {
 	printf("tud_vendor_cb bReq 0x%02x stage %u type 0x%02x wIdx 0x%04x\n",
 		(unsigned)request->bRequest, (unsigned)stage, (unsigned)request->bmRequestType, (unsigned)request->wIndex);
+	// Custom: the computer's mode request and "who are you" (USBDevice/HostCommand.h), in every mode.
+	if (host_command::control_xfer_cb(rhport, stage, request)) return true;
 	return DeviceManager::get_instance().get_driver()->vendor_control_xfer_cb(rhport, stage, request);
 }
 

@@ -153,6 +153,13 @@ target_compile_definitions(test_device_reports PRIVATE TUP_DCD_ENDPOINT_MAX=8)
 target_compile_options(test_device_reports PRIVATE -Wno-unused-parameter -Wno-volatile)
 target_link_libraries(test_device_reports PRIVATE fixmath)
 
+# Custom: the computer's mode request and "who are you" over USB (USBDevice/HostCommand.h).
+ogxm_add_test(test_host_command test_host_command.cpp ${FW_SRC}/USBDevice/HostCommand.cpp)
+target_include_directories(test_host_command PRIVATE ${EXTERNAL_DIR}/tinyusb/src)
+target_compile_definitions(test_host_command PRIVATE CONFIG_OGXM_BOARD_PI_PICO2W=1 MAX_GAMEPADS=1 CFG_TUSB_MCU=OPT_MCU_NONE OGXM_VERSION="improved-test"
+    BOARD_TUD_MAX_SPEED=OPT_MODE_FULL_SPEED BOARD_TUH_MAX_SPEED=OPT_MODE_FULL_SPEED TUP_DCD_ENDPOINT_MAX=8)
+target_compile_options(test_host_command PRIVATE -Wno-unused-parameter -Wno-volatile)
+
 # Custom: the web app's side of the firmware built for the PC (virtual_adapter/CMakeLists.txt).
 add_subdirectory(virtual_adapter)
 

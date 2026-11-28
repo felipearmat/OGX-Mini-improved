@@ -1,0 +1,11 @@
+# OGX-Mini adapter: lets the logged-in user send it the mode request over USB
+# (ogxm_hybrid.py debug / mode, Firmware/RP2040/src/USBDevice/HostCommand.h) without sudo.
+#
+# The adapter shows another USB ID in each output mode (and in STEAM mode copies the DualSense's),
+# so the rule goes by the vendors those modes use: Microsoft, Sony, Nintendo, PDP, pid.codes,
+# Valve, GameSir and the adapter's own 0xCAFE. "uaccess" gives the user at the seat access to
+# those devices while logged in, like Steam's own controller rules do for real controllers.
+#
+#   sudo cp 60-ogxm-adapter.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+#   then unplug and plug the adapter in again
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e|054c|057e|0f0d|1209|28de|3537|cafe", TAG+="uaccess"

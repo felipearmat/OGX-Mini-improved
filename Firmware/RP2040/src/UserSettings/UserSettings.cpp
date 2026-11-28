@@ -15,6 +15,7 @@
 #include "Board/ModeIndicator.h"
 #include "UserSettings/ModeCombos.h"
 #include "USBDevice/DeviceDriver/KBM/KbmSettings.h"
+#include "USBDevice/HostCommand.h"
 #include "Diagnostics/Diagnostics.h"
 #include "Diagnostics/DiagnosticsBoard.h"
 #if defined(CONFIG_EN_BLUETOOTH)
@@ -155,8 +156,28 @@ DeviceDriverType UserSettings::DEFAULT_DRIVER()
 /* Custom: a command from the PC through the debug probe point (Board/DebugProbe.h), on every
  * board (the hybrid's main loop calls it too, as its combos come from the ESP32): the log options
  * live in RAM; a mode to change to in `driver` (true then: the caller stores it and restarts). */
+uint8_t host_command::current_mode()
+{
+    return static_cast<uint8_t>(UserSettings::get_instance().get_current_driver());
+}
+
 bool UserSettings::take_probe_command(DeviceDriverType& driver_out)
 {
+    /* The computer's mode request over USB (USBDevice/HostCommand.h): same checks as the probe's. */
+    uint8_t host_mode;
+    if (host_command::take_mode(host_mode)) {
+        const DeviceDriverType driver = normalized(static_cast<DeviceDriverType>(host_mode));
+        if (is_valid_driver(driver) && driver != current_driver_) {
+            diag::event(board_api::ms_since_boot(), "usb: mode %u asked by the computer",
+                        static_cast<unsigned>(host_mode));
+            driver_out = driver;
+            return true;
+        }
+        diag::event(board_api::ms_since_boot(), "usb: mode %u refused (%s, current %u)",
+                    static_cast<unsigned>(host_mode), is_valid_driver(driver) ? "already in it" : "not a mode here",
+                    static_cast<unsigned>(current_driver_));
+    }
+
     probe_command_t command;
     if (probe_take_command(&command)) {
         if (command.cmd == PROBE_CMD_OPTIONS) {

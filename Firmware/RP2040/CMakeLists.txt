@@ -88,6 +88,7 @@ set(SOURCES_BOARD
     ${SRC}/Diagnostics/Diagnostics.cpp
     ${SRC}/Board/LogRing.cpp
     ${SRC}/Board/DebugProbe.cpp
+    ${SRC}/USBDevice/HostCommand.cpp
     ${SRC}/Board/FlashLog.cpp
     ${COMMON}/Diagnostics/DiagNames.cpp
     ${SRC}/Diagnostics/DiagnosticsBoard.cpp

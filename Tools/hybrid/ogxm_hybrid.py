@@ -15,9 +15,14 @@ about 3 s), which shows up as a USB serial port.
                                              both boards, for N seconds or until Ctrl+C; the
                                              adapter returns to its mode however the tool ends
   ogxm_hybrid.py reboot
+  ogxm_hybrid.py debug                       any mode to D-Input/Debug over USB, no controller needed
+  ogxm_hybrid.py mode NAME                   any mode to another (xinput, switch, kbm, ...); "mode"
+                                             alone shows the adapter's current mode and version
 
 Needs pyserial; flash-esp32 needs esptool (pip install pyserial esptool); --uf2 uses picotool if
-it is installed, else copies to the RPI-RP2 / RP2350 drive.
+it is installed, else copies to the RPI-RP2 / RP2350 drive. debug / mode need pyusb and libusb
+(pip install pyusb), and on Linux write access to the adapter's USB device (README: "Without a
+controller"); the other commands use them too, when present, to reach D-Input/Debug by themselves.
 """
 import argparse
 import json
@@ -71,12 +76,98 @@ def find_port(product, timeout=0.0):
         time.sleep(0.25)
 
 
+# The computer's mode request over USB (Firmware/RP2040/src/USBDevice/HostCommand.h): two vendor
+# requests to the device, answered in every output mode. "Who are you" finds the adapter whatever
+# VID / PID its mode shows; a real controller refuses it (a stall), which changes nothing on it.
+HOST_REQUEST = 0xD7
+HOST_MAGIC = 0x4F47
+HOST_IDENTITY = b"OGXM"
+# Only devices with the IDs the adapter's modes use are asked (DeviceDriverType for the names).
+MODE_VIDS = {0x045E, 0x054C, 0x057E, 0x0F0D, 0x1209, 0x28DE, 0x3537, VID}
+MODES = {"xboxog": 1, "xboxog-sb": 2, "xboxog-xr": 3, "xinput": 4, "ps3": 5, "dinput-debug": 6,
+         "psclassic": 7, "switch": 8, "wiiu": 9, "wii": 10, "ps1ps2": 11, "gamecube": 12,
+         "dreamcast": 13, "n64": 14, "ps4": 15, "steam": 16, "kbm": 17}
+MODE_NAMES = {v: k for k, v in MODES.items()}
+
+
+def usb_adapters():
+    """(device, mode, version) of every OGX-Mini adapter that answers "who are you" over USB.
+    Raises ImportError without pyusb; PermissionError when only access rights stopped it."""
+    import usb.core  # pyusb; imported here so the serial commands work without it
+    found, denied = [], False
+    for dev in usb.core.find(find_all=True):
+        if dev.idVendor not in MODE_VIDS:
+            continue
+        try:
+            reply = bytes(dev.ctrl_transfer(0xC0, HOST_REQUEST, HOST_MAGIC, 0, 64, timeout=500))
+        except usb.core.USBError as error:
+            denied = denied or getattr(error, "errno", None) in (1, 13)  # EPERM / EACCES
+            continue
+        if reply[:4] == HOST_IDENTITY and len(reply) >= 5:
+            found.append((dev, reply[4], reply[5:].decode("ascii", "replace")))
+    if not found and denied:
+        raise PermissionError
+    return found
+
+
+def usb_mode_request(mode):
+    """Ask the adapter over USB for a mode; returns a message, or None when none answered."""
+    adapters = usb_adapters()
+    if not adapters:
+        return None
+    if len(adapters) > 1:
+        sys.exit("More than one OGX-Mini adapter on USB: leave only the one to change plugged in.")
+    dev, current, version = adapters[0]
+    if current == mode:
+        return f"Already in {MODE_NAMES.get(mode, mode)} ({version})."
+    dev.ctrl_transfer(0x40, HOST_REQUEST, HOST_MAGIC, mode, None, timeout=1000)
+    return f"{MODE_NAMES.get(current, current)} -> {MODE_NAMES.get(mode, mode)} ({version}): the adapter restarts."
+
+
 def webapp_port():
     port = find_port(WEBAPP_PRODUCT)
     if port is None:
+        try:
+            message = usb_mode_request(MODES["dinput-debug"])
+        except ImportError:
+            message = None
+        except PermissionError:
+            message = None
+            print("An adapter is on USB but this user cannot write to it (README: \"Without a controller\").")
+        if message:
+            print(message)
+            port = find_port(WEBAPP_PRODUCT, timeout=15.0)
+    if port is None:
         sys.exit("No adapter in D-Input/Debug mode found. Hold Start + Left about 3 s on a controller "
-                 "(or pick D-Input/Debug in the web app), then try again.")
+                 "(or pick D-Input/Debug in the web app, or run 'debug'), then try again.")
     return port
+
+
+def cmd_mode(args):
+    try:
+        if args.name is None:
+            adapters = usb_adapters()
+            if not adapters:
+                sys.exit("No OGX-Mini adapter answered over USB (an older firmware, or not plugged in).")
+            for _dev, current, version in adapters:
+                print(f"{MODE_NAMES.get(current, current)}\t{version}")
+            return
+        if args.name not in MODES:
+            sys.exit(f"Unknown mode '{args.name}'. Modes: {', '.join(MODES)}")
+        message = usb_mode_request(MODES[args.name])
+    except ImportError:
+        sys.exit("pyusb is needed: pip install pyusb (and libusb on the system)")
+    except PermissionError:
+        sys.exit("An adapter is on USB but this user cannot write to it: see \"Without a controller\" in "
+                 "Tools/hybrid/README.md (a udev rule on Linux), or run this once with sudo.")
+    if message is None:
+        sys.exit("No OGX-Mini adapter answered over USB (an older firmware, or not plugged in).")
+    print(message)
+
+
+def cmd_debug(args):
+    args.name = "dinput-debug"
+    cmd_mode(args)
 
 
 def system_command(name):
@@ -293,6 +384,10 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("ports").set_defaults(func=cmd_ports)
     sub.add_parser("reboot").set_defaults(func=cmd_reboot)
+    sub.add_parser("debug").set_defaults(func=cmd_debug)
+    p = sub.add_parser("mode")
+    p.add_argument("name", nargs="?", help="the mode to switch to; none: show the current one")
+    p.set_defaults(func=cmd_mode)
     p = sub.add_parser("bootsel")
     p.add_argument("--uf2")
     p.set_defaults(func=cmd_bootsel)

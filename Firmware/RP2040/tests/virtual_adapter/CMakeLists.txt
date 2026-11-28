@@ -24,6 +24,7 @@ add_executable(virtual_adapter
     ${VA}/virtual_board.cpp
     ${FW_SRC}/USBDevice/DeviceDriver/WebApp/WebApp.cpp
     ${FW_SRC}/UserSettings/UserSettings.cpp
+    ${FW_SRC}/USBDevice/HostCommand.cpp
     ${FW_SRC}/USBDevice/DeviceDriver/KBM/KbmSettings.cpp
     ${FW_SRC}/Diagnostics/Diagnostics.cpp
     ${FW_SRC}/Board/LogRing.cpp

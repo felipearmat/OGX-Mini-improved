@@ -286,6 +286,8 @@ bool tud_cdc_n_write_clear(uint8_t)
 void tud_task_ext(uint32_t, bool) { virtual_board::pump(); }
 bool tud_disconnect(void) { return true; }
 bool tud_connect(void) { return true; }
+bool tud_control_xfer(uint8_t, tusb_control_request_t const*, void*, uint16_t) { return true; }
+bool tud_control_status(uint8_t, tusb_control_request_t const*) { return true; }
 bool tud_mounted(void) { return true; }
 bool tud_suspended(void) { return false; }
 bool tud_remote_wakeup(void) { return false; }
