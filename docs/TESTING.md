@@ -109,6 +109,15 @@ mode colour preview, code box and save, the motion view's live stream (the virtu
 command), the mouse + keyboard mapping, and the diagnostics panel and report. Both repositories' CI run
 it: this one against the web app's master, the web app's against this repository's master.
 
+The web app's "Try to force debug mode" (WebHID, a HID report to a real adapter) is not in that
+suite: the virtual adapter has no HID side and a browser's device chooser can't be clicked by a
+test. Its logic has unit tests in the web app (`tests/forceDebug.test.js`, a fake `navigator.hid`);
+on hardware it was checked on Linux in Chromium driven by Playwright, with a Chrome policy
+(`WebHidAllowDevicesForUrls`) giving the page the adapter without the chooser, from Mouse + Keyboard
+and STEAM modes (2026-11-30). The browser ran outside a container: in a rootless container it does
+not get udev's events, so it never sees the adapter leave and reports "Didn't work" although the
+mode changed.
+
 ## Adding a test
 
 - One file per area, `Firmware/RP2040/tests/test_<area>.cpp`, registered in
