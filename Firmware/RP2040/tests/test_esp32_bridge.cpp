@@ -389,7 +389,7 @@ TEST(an_rp2040_that_keeps_no_settings_takes_the_esp32s_mode) {
 TEST(a_combo_on_the_esp32_changes_the_mode_once_in_sync) {
     Rp2040 rp{D::PS4};
     run_esp32(rp, D::PS4, 1000);
-    CHECK(run_combo(rp, D::PS4, D::DINPUT_DEBUG, true, 1200, 10000) == D::DINPUT_DEBUG);  // Start + RB + Left
+    CHECK(run_combo(rp, D::PS4, D::DINPUT_DEBUG, true, 1200, 10000) == D::DINPUT_DEBUG);  // Start + Left
     CHECK_EQ(rp.restarts, 1);
     // An older ESP32 asking for the Web App mode means DInput: no restart loop.
     rp.answer_get_ext();
