@@ -29,6 +29,15 @@ constexpr uint8_t kIdentity[4] = {'O', 'G', 'X', 'M'};
 /* From tud_vendor_control_xfer_cb: true when the request was one of these two. */
 bool control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const* request);
 
+/* The same mode request inside a HID report, for computers where the mode's own driver holds the
+ * adapter and a vendor request cannot reach it (Windows, macOS): the web app writes it with WebHID
+ * into an output or feature report the mode already has. kHidSignatureLength bytes anywhere in the
+ * report: 'O' 'G' 'X' 'M', kRequest, the mode, the mode's complement (mode ^ 0xFF), 'G'; the rest
+ * of the report is ignored. From tud_hid_set_report_cb, before the output driver: true when the
+ * report carried it (then the driver never sees that report). */
+constexpr uint8_t kHidSignatureLength = 8;
+bool hid_report_cb(uint8_t const* buffer, uint16_t length);
+
 /* The mode the computer asked for, once (raw DeviceDriverType value). */
 bool take_mode(uint8_t& mode);
 

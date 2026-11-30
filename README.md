@@ -256,7 +256,10 @@ install. It edits button mappings, stick deadzones and curves, trigger threshold
 the Mouse + Keyboard layout, the adapter options below, and shows live input and diagnostics.
 
 - **Over USB:** switch the adapter to **D-Input/Debug** mode (Start + Left), plug it into the PC, press
-  *Connect via USB*.
+  *Connect via USB*. No controller at hand? *Try to force debug mode* on the same page asks the
+  adapter to restart in D-Input/Debug from STEAM, PS4, Switch Pro, PS3 or Mouse + Keyboard mode
+  (firmware v1.6.1 or later; not XInput or Original Xbox). On Linux it needs the udev rule in
+  [Tools/hybrid](Tools/hybrid/README.md).
 - **Over Bluetooth:** press *Connect via Bluetooth*; no mode change needed (see the Bluetooth
   Classic note under [Controllers](#bluetooth-pico-w--pico-2-w--rp2354)).
 

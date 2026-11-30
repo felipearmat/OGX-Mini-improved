@@ -30,7 +30,16 @@ whatever USB ID its mode shows, and a mode request. `debug` and `mode` use them,
 another mode. They need pyusb (`pip install pyusb`) and libusb. On Linux the user also needs write
 access to the adapter's USB device: install [`60-ogxm-adapter.rules`](60-ogxm-adapter.rules) once
 (the commands are in the file), or run the tool with sudo. Made for Linux; macOS should work through libusb (not tested); on Windows the
-modes' own drivers hold the device, so use a controller's combo there.
+modes' own drivers hold the device, so use a controller's combo there, or the web app's button below.
+
+**From the web app, on any computer (since v1.6.1):** "Try to force debug mode" on the web app's
+first page writes the same mode request into a HID report the current mode already has, with WebHID
+(Chrome or Edge): 8 bytes, `O G X M 0xD7 <mode> <mode ^ 0xFF> G`, anywhere in an output or feature
+report. It reaches the modes that show up as a HID gamepad (STEAM / DualSense, PS4, Switch Pro, PS3)
+and Mouse + Keyboard (an 8-byte vendor feature report on its media-key interface); XInput and
+Original Xbox are not HID devices, so those need the combo or `debug` above. On Linux the browser
+reads the adapter through `/dev/hidraw*`: the same udev rule opens the adapter's HID interfaces to
+the user too (in Mouse + Keyboard mode only the media-key interface, never the keyboard's).
 
 **First setup of a hybrid:** a blank Pico starts in its USB bootloader by itself — copy the hybrid
 UF2 to it. Then, with the adapter in D-Input/Debug mode, `flash-esp32` the companion firmware.

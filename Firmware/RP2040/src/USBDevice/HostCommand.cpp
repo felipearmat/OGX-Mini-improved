@@ -43,6 +43,18 @@ bool control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const
     return tud_control_status(rhport, request);
 }
 
+bool hid_report_cb(uint8_t const* buffer, uint16_t length) {
+    if (buffer == nullptr || length < kHidSignatureLength) return false;
+    for (uint16_t i = 0; i + kHidSignatureLength <= length; ++i) {
+        uint8_t const* s = buffer + i;
+        if (std::memcmp(s, kIdentity, sizeof(kIdentity)) != 0 || s[4] != kRequest) continue;
+        if (static_cast<uint8_t>(s[5] ^ 0xFF) != s[6] || s[7] != 'G' || s[5] == kNoMode) continue;
+        s_mode = s[5];
+        return true;
+    }
+    return false;
+}
+
 bool take_mode(uint8_t& mode) {
     const uint8_t m = s_mode;
     if (m == kNoMode) return false;

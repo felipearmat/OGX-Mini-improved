@@ -50,7 +50,30 @@ namespace KBM
 
     static const uint8_t KEYBOARD_REPORT_DESCRIPTORS[] = { TUD_HID_REPORT_DESC_KEYBOARD() };
     static const uint8_t MOUSE_REPORT_DESCRIPTORS[]    = { TUD_HID_REPORT_DESC_MOUSE() };
-    static const uint8_t MEDIA_REPORT_DESCRIPTORS[]    = { TUD_HID_REPORT_DESC_CONSUMER() };
+    /* The media keys (TinyUSB's consumer control template), plus an 8-byte vendor feature report:
+     * the only report in this mode a web page can write (WebHID refuses keyboards and mice), for
+     * the mode request (USBDevice/HostCommand.h). Hosts that only use the media keys ignore it. */
+    static const uint8_t MEDIA_REPORT_DESCRIPTORS[] =
+    {
+        HID_USAGE_PAGE ( HID_USAGE_PAGE_CONSUMER    ),
+        HID_USAGE      ( HID_USAGE_CONSUMER_CONTROL ),
+        HID_COLLECTION ( HID_COLLECTION_APPLICATION ),
+          HID_LOGICAL_MIN  ( 0x00                                ),
+          HID_LOGICAL_MAX_N( 0x03FF, 2                           ),
+          HID_USAGE_MIN    ( 0x00                                ),
+          HID_USAGE_MAX_N  ( 0x03FF, 2                           ),
+          HID_REPORT_COUNT ( 1                                   ),
+          HID_REPORT_SIZE  ( 16                                  ),
+          HID_INPUT        ( HID_DATA | HID_ARRAY | HID_ABSOLUTE ),
+          HID_USAGE_PAGE_N ( HID_USAGE_PAGE_VENDOR, 2            ),
+          HID_USAGE        ( 0x01                                ),
+          HID_LOGICAL_MIN  ( 0x00                                ),
+          HID_LOGICAL_MAX_N( 0x00FF, 2                           ),
+          HID_REPORT_SIZE  ( 8                                   ),
+          HID_REPORT_COUNT ( 8                                   ),
+          HID_FEATURE      ( HID_DATA | HID_VARIABLE | HID_ABSOLUTE ),
+        HID_COLLECTION_END
+    };
 
     static constexpr uint16_t KBM_CONFIG_LEN = TUD_CONFIG_DESC_LEN + ITF_COUNT * TUD_HID_DESC_LEN;
 

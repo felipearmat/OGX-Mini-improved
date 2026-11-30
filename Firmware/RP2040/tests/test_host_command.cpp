@@ -1,4 +1,5 @@
 // Host tests: the computer's mode request and "who are you" over USB (USBDevice/HostCommand.h).
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -77,6 +78,49 @@ TEST(other_requests_go_to_the_output_driver) {
         request(0x21, host_command::kRequest, host_command::kMagic, 6, 0),  // class, not vendor
     };
     for (const auto& r : others) CHECK(!host_command::control_xfer_cb(0, CONTROL_STAGE_SETUP, &r));
+    CHECK(!host_command::take_mode(mode));
+}
+
+static std::vector<uint8_t> signature(uint8_t mode) {
+    return {'O', 'G', 'X', 'M', host_command::kRequest, mode, static_cast<uint8_t>(mode ^ 0xFF), 'G'};
+}
+
+TEST(a_hid_report_with_the_signature_leaves_the_mode_anywhere_in_it) {
+    uint8_t mode = 0;
+    CHECK(!host_command::take_mode(mode));
+    // A DualSense output report (47 bytes after its ID): the signature right at the start.
+    std::vector<uint8_t> report(47, 0);
+    auto sig = signature(6);
+    std::copy(sig.begin(), sig.end(), report.begin());
+    CHECK(host_command::hid_report_cb(report.data(), static_cast<uint16_t>(report.size())));
+    CHECK(host_command::take_mode(mode));
+    CHECK(mode == 6);
+    // With the report ID in front (an interrupt OUT report), and exactly 8 bytes (D-Input).
+    std::vector<uint8_t> with_id = {0x02};
+    with_id.insert(with_id.end(), sig.begin(), sig.end());
+    CHECK(host_command::hid_report_cb(with_id.data(), static_cast<uint16_t>(with_id.size())));
+    CHECK(host_command::take_mode(mode));
+    CHECK(host_command::hid_report_cb(sig.data(), static_cast<uint16_t>(sig.size())));
+    CHECK(host_command::take_mode(mode));
+    CHECK(!host_command::take_mode(mode));  // once
+}
+
+TEST(other_hid_reports_go_to_the_output_driver) {
+    uint8_t mode = 0;
+    std::vector<uint8_t> rumble(31, 0);
+    rumble[3] = 0xFF;  // a PS4 rumble report
+    CHECK(!host_command::hid_report_cb(rumble.data(), static_cast<uint16_t>(rumble.size())));
+    auto bad_complement = signature(6);
+    bad_complement[6] = 0x00;
+    CHECK(!host_command::hid_report_cb(bad_complement.data(), 8));
+    auto bad_end = signature(6);
+    bad_end[7] = 'X';
+    CHECK(!host_command::hid_report_cb(bad_end.data(), 8));
+    auto none = signature(0xFF);
+    CHECK(!host_command::hid_report_cb(none.data(), 8));
+    auto cut = signature(6);
+    CHECK(!host_command::hid_report_cb(cut.data(), 7));  // too short to hold it
+    CHECK(!host_command::hid_report_cb(nullptr, 0));
     CHECK(!host_command::take_mode(mode));
 }
 

@@ -1,11 +1,17 @@
-# OGX-Mini adapter: lets the logged-in user send it the mode request over USB
-# (ogxm_hybrid.py debug / mode, Firmware/RP2040/src/USBDevice/HostCommand.h) without sudo.
+# OGX-Mini adapter: lets the logged-in user send it the mode request without sudo, over USB
+# (ogxm_hybrid.py debug / mode) and over HID (the web app's "Try to force debug mode", with WebHID);
+# see Firmware/RP2040/src/USBDevice/HostCommand.h.
 #
 # The adapter shows another USB ID in each output mode (and in STEAM mode copies the DualSense's),
 # so the rule goes by the vendors those modes use: Microsoft, Sony, Nintendo, PDP, pid.codes,
 # Valve, GameSir and the adapter's own 0xCAFE. "uaccess" gives the user at the seat access to
 # those devices while logged in, like Steam's own controller rules do for real controllers.
+# In Mouse + Keyboard mode (pid.codes, 1209) only the media-key interface is opened to the user,
+# never the keyboard's, so no program can read what the adapter types.
 #
 #   sudo cp 60-ogxm-adapter.rules /etc/udev/rules.d/ && sudo udevadm control --reload
 #   then unplug and plug the adapter in again
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e|054c|057e|0f0d|1209|28de|3537|cafe", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="045e|054c|057e|0f0d|28de|3537|cafe", TAG+="uaccess"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1209", IMPORT{builtin}="usb_id"
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="1209", ENV{ID_MODEL_ID}=="0001", ENV{ID_USB_INTERFACE_NUM}=="02", TAG+="uaccess"
