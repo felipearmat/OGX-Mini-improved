@@ -65,7 +65,10 @@ ran only on incoming BT packets), whose 2 ms run-loop poll the fork replaced wit
    in `DInput.cpp` with the unit test `dinput_triggers_press_the_l2_r2_buttons` (6ac77ee). Small, standalone. **Prepared 2026-10-29:** branch `upstream-pr/44-dinput-l2-r2` (`30ae6eb` on upstream `ed241c2`, worktree `~/git/ogxm-pr/44-dinput-l2-r2`), builds `PI_PICO2W`, `PI_PICOW`, `PI_PICO`, `ESP32_BLUEPAD32_I2C` on SDK 2.1.0; text in `.ignore/upstream-pr-dinput-l2-r2.md`. **Open: #150** (2026-10-29). Upstream has no host tests, so the PR describes the fork's.
 3. **Settings over the Bluetooth pairings** — NVSTool's 4 sectors include BTstack's 2-sector link
    key bank on the Pico W / Pico 2 W; the fix keeps the entries in the 2 before it. Small, with its
-   unit test. Upstream has the same NVSTool.
+   unit test. Upstream has the same NVSTool. **Send it with the RP2350 part (2026-12-07):** on the
+   Pico 2 W pico_btstack keeps its bank one sector lower (RP2350-E10), so "the 2 before the last 2"
+   still overlapped it; `NVS_TOP_RESERVED_SECTORS`, the one-time move (`migrate_from_top`) and the
+   offset static_asserts, with `test_nvstool_rp2350`.
 4. **The same report resent with no controller** — a94c0e4
    (`Gamepad.h`): the "new input" flag cleared once the neutral state is delivered. Every board,
    every output driver that checks `new_pad_in()`. Small, with its unit test.

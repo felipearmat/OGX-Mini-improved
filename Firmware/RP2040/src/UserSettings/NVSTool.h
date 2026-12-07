@@ -27,6 +27,26 @@ static_assert(PICO_FLASH_BANK_TOTAL_SIZE == NVS_BT_BANK_SECTORS * FLASH_SECTOR_S
 #endif
 static_assert(NVS_SECTORS > NVS_BT_BANK_SECTORS, "NVSTool: no sector left for the settings");
 
+/* Custom fix: sectors at the very top of the flash that nothing may use. On RP2350 builds that
+ * support A2 silicon, picotool's UF2s carry an RP2350-E10 "absolute" block at 0x10ffff00, which
+ * lands in the last page of a 4 MB flash (written by picotool load), and pico_btstack moves its
+ * bank one sector down to stay clear of it (PICO_FLASH_BANK_STORAGE_OFFSET). Until 2026-12 the NVS
+ * sectors stayed at the top, so on the Pico 2 W the bank began on the settings' second sector:
+ * pairings and settings overwrote each other. All of NVS (and the journal and flash log below it)
+ * now sits under the reserved sector; migrate_from_top() moves the settings once. */
+#ifndef NVS_TOP_RESERVED_SECTORS
+#if defined(PICO_RP2350) && PICO_RP2350 && defined(PICO_RP2350_A2_SUPPORTED) && PICO_RP2350_A2_SUPPORTED
+#define NVS_TOP_RESERVED_SECTORS 1
+#else
+#define NVS_TOP_RESERVED_SECTORS 0
+#endif
+#endif
+#if defined(PICO_FLASH_BANK_STORAGE_OFFSET)
+static_assert(PICO_FLASH_BANK_STORAGE_OFFSET ==
+                  PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE * (NVS_TOP_RESERVED_SECTORS + NVS_BT_BANK_SECTORS),
+              "NVSTool: BTstack's bank is not right above the settings");
+#endif
+
 /* Custom fix: the journal, NVS_JOURNAL_SECTORS (2) sectors just below the NVS sectors (taken from
  * the top of the flash log, Board/FlashLog.cpp), so a sector rewrite a reset cuts loses nothing.
  * Every rewrite first writes the new sector's content and a header (target, CRC-32) there, then
@@ -48,6 +68,10 @@ public:
     static constexpr size_t   VALUE_LEN_MAX = FLASH_PAGE_SIZE - KEY_LEN_MAX;
     static constexpr uint32_t USED_SECTORS = NVS_SECTORS - NVS_BT_BANK_SECTORS;
     static constexpr uint32_t MAX_ENTRIES = ((USED_SECTORS * FLASH_SECTOR_SIZE) / FLASH_PAGE_SIZE) - 1;
+    /* Flash offsets: the settings' first sector, and BTstack's bank right above them. */
+    static constexpr uint32_t SETTINGS_OFFSET =
+        PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE * (NVS_SECTORS + NVS_TOP_RESERVED_SECTORS);
+    static constexpr uint32_t BANK_OFFSET = SETTINGS_OFFSET + USED_SECTORS * FLASH_SECTOR_SIZE;
 
     static NVSTool& get_instance()
     {
@@ -175,6 +199,7 @@ private:
     {
         mutex_init(&nvs_mutex_);
 
+        migrate_from_top();  // settings of a build that kept NVS at the top of the flash
         recover();  // a rewrite cut by a reset: finished before anything is read
 
         Entry* initial_entry = get_entry(0);
@@ -204,7 +229,8 @@ private:
     static_assert(sizeof(Entry) == FLASH_PAGE_SIZE, "NVSTool::Entry size mismatch");
 
     static constexpr const char INVALID_KEY[KEY_LEN_MAX] = "INVALID";
-    static constexpr uint32_t NVS_START_OFFSET = PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE * NVS_SECTORS;
+    static constexpr uint32_t NVS_START_OFFSET =
+        PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE * (NVS_SECTORS + NVS_TOP_RESERVED_SECTORS);
 
     mutex_t nvs_mutex_;
     static inline std::atomic<bool> other_core_halted_{false};
@@ -311,6 +337,88 @@ private:
         restore_interrupts(irq_state);
         return true;
     }
+
+#if NVS_TOP_RESERVED_SECTORS > 0
+    /* Custom fix (2026-12): the previous layout, NVS at the top of the flash. Its first settings
+     * sector is now the new second one, and its journal header sector the new first one. */
+    static constexpr uint32_t OLD_START = PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE * NVS_SECTORS;
+    static constexpr uint32_t OLD_JOURNAL = OLD_START - FLASH_SECTOR_SIZE * NVS_JOURNAL_SECTORS;
+    static_assert(OLD_START == NVS_START_OFFSET + FLASH_SECTOR_SIZE * NVS_TOP_RESERVED_SECTORS,
+                  "NVSTool: the migration expects the layout one sector down");
+    static_assert(USED_SECTORS == 2, "NVSTool: the migration copies two settings sectors");
+
+    /* Our keys: lower case letters, digits and '_', terminated inside the key field. BTstack's
+     * records in the old second sector (its bank) do not look like that. */
+    static bool plausible_key(const char* k)
+    {
+        size_t n = 0;
+        while (n < KEY_LEN_MAX && k[n] != '\0') {
+            const char c = k[n];
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
+                return false;
+            ++n;
+        }
+        return n >= 2 && n < KEY_LEN_MAX;
+    }
+
+public:
+    /* Returns true when the old layout was found and its settings were copied. */
+    bool migrate_from_top()
+    {
+        const auto* old_first = reinterpret_cast<const Entry*>(XIP_BASE + OLD_START);
+        const auto* new_first = reinterpret_cast<const Entry*>(XIP_BASE + NVS_START_OFFSET);
+        if (std::strcmp(new_first->key, INVALID_KEY) == 0 || std::strcmp(old_first->key, INVALID_KEY) != 0)
+            return false;  // already moved, or no old settings (a blank flash is formatted later)
+
+        static std::array<uint8_t, 2 * FLASH_SECTOR_SIZE> old_img;  // the old two sectors
+        std::memcpy(old_img.data(), reinterpret_cast<const uint8_t*>(XIP_BASE + OLD_START), old_img.size());
+        /* A rewrite of one of them that a reset cut: its journal holds the newer sector. */
+        const auto* oh = reinterpret_cast<const JournalHeader*>(XIP_BASE + OLD_JOURNAL + FLASH_SECTOR_SIZE);
+        const uint8_t* oc = reinterpret_cast<const uint8_t*>(XIP_BASE + OLD_JOURNAL);
+        if (oh->magic == JOURNAL_MAGIC && oh->check == ~(oh->magic ^ oh->target ^ oh->crc) &&
+            (oh->target == OLD_START || oh->target == OLD_START + FLASH_SECTOR_SIZE) &&
+            crc32(oc, FLASH_SECTOR_SIZE) == oh->crc)
+            std::memcpy(old_img.data() + (oh->target - OLD_START), oc, FLASH_SECTOR_SIZE);
+
+        static std::array<uint8_t, 2 * FLASH_SECTOR_SIZE> new_img;
+        for (uint32_t i = 0; i < 2 * FLASH_SECTOR_SIZE / sizeof(Entry); ++i) {
+            Entry e;
+            std::memcpy(new_img.data() + i * sizeof(Entry), &e, sizeof(Entry));
+        }
+        uint32_t next = 1;
+        for (uint32_t i = 1; i < 2 * FLASH_SECTOR_SIZE / sizeof(Entry) && next < MAX_ENTRIES; ++i) {
+            const auto* e = reinterpret_cast<const Entry*>(old_img.data() + i * sizeof(Entry));
+            if (!plausible_key(e->key))
+                continue;
+            bool dup = false;  // the first copy is the one find() used
+            for (uint32_t j = 1; j < next && !dup; ++j)
+                dup = std::strncmp(reinterpret_cast<const Entry*>(new_img.data() + j * sizeof(Entry))->key,
+                                   e->key, KEY_LEN_MAX) == 0;
+            if (dup)
+                continue;
+            std::memcpy(new_img.data() + next * sizeof(Entry), e, sizeof(Entry));
+            ++next;
+        }
+        /* The new first sector, then the new second (the old first, already in RAM). A reset
+         * between them leaves the new first sector complete, and find() takes its copies first. */
+        const bool ok = run_flash_op([]() { program_sector(NVS_START_OFFSET, new_img.data()); }) &&
+                        run_flash_op([]() {
+                            program_sector(NVS_START_OFFSET + FLASH_SECTOR_SIZE, new_img.data() + FLASH_SECTOR_SIZE);
+                        });
+        migrated_ = ok;
+        return ok;
+    }
+private:
+#else
+public:
+    bool migrate_from_top() { return false; }
+private:
+#endif
+    bool migrated_ = false;
+
+public:
+    bool migrated_at_boot() const { return migrated_; }
+private:
 
     inline Entry* get_entry(const uint32_t index) 
     {

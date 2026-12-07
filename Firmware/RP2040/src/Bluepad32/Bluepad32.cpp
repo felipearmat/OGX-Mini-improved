@@ -36,6 +36,13 @@ static std::atomic<bool> s_bt_any_connected_cached{false};
 #include "Bluepad32/ComboHold.h"
 #include "Bluepad32/IdleOff.h"
 #include "Diagnostics/Diagnostics.h"
+#include <pico/btstack_flash_bank.h>
+#include "UserSettings/NVSTool.h"
+
+/* Custom fix (2026-12): the settings must end where pico_btstack's link key bank begins. On the
+ * Pico 2 W the bank sits one sector below the top (RP2350-E10); NVSTool used to overlap it. */
+static_assert(NVSTool::BANK_OFFSET == PICO_FLASH_BANK_STORAGE_OFFSET,
+              "NVSTool's settings overlap or leave a gap below BTstack's flash bank");
 #include "uni_diag_hooks.h"
 #include "UserSettings/DongleSettings.h"
 #include "Bluepad32/JoyConSettings.h"

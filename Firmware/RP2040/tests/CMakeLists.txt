@@ -46,6 +46,9 @@ target_compile_definitions(test_webapp_contract PRIVATE
 
 ogxm_add_test(test_nvstool test_nvstool.cpp)
 target_compile_definitions(test_nvstool PRIVATE NVS_SECTORS=4 NVSTOOL_TEST_HOOKS=1)
+# Custom: the Pico 2 W layout (RP2350-E10 sector at the top, BTstack's bank under it) and the move to it
+ogxm_add_test(test_nvstool_rp2350 test_nvstool_rp2350.cpp)
+target_compile_definitions(test_nvstool_rp2350 PRIVATE NVS_SECTORS=4 NVS_TOP_RESERVED_SECTORS=1 NVSTOOL_TEST_HOOKS=1)
 
 # I2C link of the RP2040 + ESP32 hybrid: wire format shared by both firmwares (Firmware/common)
 ogxm_add_test(test_esp32_bridge test_esp32_bridge.cpp ${FW_COMMON}/UserSettings/DongleSettings.cpp
