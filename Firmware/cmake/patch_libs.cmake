@@ -89,6 +89,10 @@ endfunction()
 #   probe point's Switch subcommand round trip, Firmware/RP2040/docs/Debug_Mode.md).
 # - Switch parser: set the standard report mode again on request (a Joy-Con that finished its
 #   setup but stays quiet, Bluepad32/InputWatch.h).
+# - timer teardown: a deleted device unlinks every run loop timer inside it (the name request,
+#   the misc button delay, the parsers' rumble timers) before it is wiped; one left behind fired
+#   with a NULL handler (a hard fault when a DS4 dropped while rumbling). Upstream fixed it in
+#   2a68b9b / 9691d0d.
 # Shared by the firmware builds and the host tests (Firmware/RP2040/tests), so all use one stamp.
 function(ogxm_patch_bluepad32 EXTERNAL_DIR)
     set(_p "${EXTERNAL_DIR}/patches")
@@ -110,7 +114,8 @@ function(ogxm_patch_bluepad32 EXTERNAL_DIR)
         "${_p}/bluepad32_diag_output_hook.diff"
         "${_p}/bluepad32_switch_set_report_mode.diff"
         "${_p}/bluepad32_diag_output_queued.diff"
-        "${_p}/bluepad32_output_keep_order.diff")
+        "${_p}/bluepad32_output_keep_order.diff"
+        "${_p}/bluepad32_timer_teardown.diff")
 endfunction()
 
 # Bluepad32's BTstack: BTstack v1.8 queues the HID Control Point command through the GATT query

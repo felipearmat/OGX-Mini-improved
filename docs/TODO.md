@@ -220,6 +220,14 @@ the plan for them: [ROADMAP.md](ROADMAP.md).
 
 ## Buttons
 
+- **Hybrid: stray button / stick events with the DS4 idle on its charger** (2026-12-07, the user's
+  game PC, hybrid at v1.6.0 / ESP32 v1.6.0-rc2, STEAM mode): 03:06 the left stick X jumped to 194
+  for one report; 03:59 R1, L2 (ABS 2) and Start pressed and released together. The Pico 2 W next to
+  it, with the other DS4 also on its charger, had none. The I2C trailer check reported 0 failures
+  in the session after. Open: the controller or the adapter. Next: swap the two DS4 between the
+  dongles; if it follows the hybrid, compare the ESP32's raw report (RAW_CAPTURE) with what the
+  RP2040 output.
+
 - **Capture button not read with paired Joy-Cons** (Switch Pro output mode).
   A solo Joy-Con (L) was not checked. Look at how the merged pair builds its
   buttons in the Switch parser (the Capture bit comes from the left Joy-Con)

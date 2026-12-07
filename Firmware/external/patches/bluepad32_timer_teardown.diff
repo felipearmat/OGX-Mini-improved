@@ -1,0 +1,67 @@
+diff --git a/src/components/bluepad32/include/uni_timer_teardown.h b/src/components/bluepad32/include/uni_timer_teardown.h
+new file mode 100644
+--- /dev/null
++++ b/src/components/bluepad32/include/uni_timer_teardown.h
+@@ -0,0 +1,37 @@
++// SPDX-License-Identifier: Apache-2.0
++// Custom (OGX-Mini-improved): unlink run loop timers that live inside a block of memory about to
++// be wiped (a deleted uni_hid_device_t: its own timers and the parsers' timers in parser_data).
++// A node left in the run loop's list after a memset fires with a NULL handler: a hard fault in
++// btstack_run_loop_base_process_timers. Header only, so the host tests use it with BTstack's
++// real run loop list.
++
++#ifndef UNI_TIMER_TEARDOWN_H
++#define UNI_TIMER_TEARDOWN_H
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++
++#include "btstack_linked_list.h"
++#include "btstack_run_loop.h"
++
++
++// Unlinks every timer of the run loop whose node lies in [start, start + len).
++static inline void uni_timer_teardown_inside(const void* start, size_t len) {
++    const uintptr_t lo = (uintptr_t)start;
++    const uintptr_t hi = lo + len;
++    bool removed = true;
++    while (removed) {
++        removed = false;
++        for (btstack_linked_item_t* it = btstack_run_loop_base_timers; it != NULL; it = it->next) {
++            const uintptr_t addr = (uintptr_t)it;
++            if (addr >= lo && addr < hi) {
++                btstack_run_loop_remove_timer((btstack_timer_source_t*)it);
++                removed = true;
++                break;
++            }
++        }
++    }
++}
++
++#endif  // UNI_TIMER_TEARDOWN_H
+diff --git a/src/components/bluepad32/uni_hid_device.c b/src/components/bluepad32/uni_hid_device.c
+--- a/src/components/bluepad32/uni_hid_device.c
++++ b/src/components/bluepad32/uni_hid_device.c
+@@ -3,6 +3,7 @@
+ // http://retro.moe/unijoysticle2
+ 
+ #include "uni_hid_device.h"
++#include "uni_timer_teardown.h"  // Custom (OGX-Mini-improved)
+ 
+ #include <stdbool.h>
+ #include <sys/time.h>
+@@ -548,6 +549,13 @@
+     btstack_run_loop_remove_timer(&d->connection_timer);
+     // Same for timers living in parser_data (wiped by uni_hid_device_init below).
+     uni_hid_parser_switch_cleanup(d);
++    // Custom (OGX-Mini-improved): and every other timer inside the device (the name request
++    // timer, the misc button delay, the rumble timers of the DS3 / DS4 / DS5 / Xbox / Wii /
++    // Stadia / PS Move / Steam parsers in parser_data). A node left in the run loop's list after
++    // the memset below fires with a NULL handler: a hard fault in
++    // btstack_run_loop_base_process_timers (a DS4 dropping while it rumbled, 2026-12-06).
++    // Upstream fixed the same in 2a68b9b / 9691d0d (uni_hid_parser_rumble_stop_timers).
++    uni_timer_teardown_inside(d, sizeof(*d));
+ 
+     uni_hid_device_init(d);
+ }

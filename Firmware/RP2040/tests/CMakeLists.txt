@@ -171,6 +171,15 @@ ogxm_patch_btstack(${EXTERNAL_DIR})    # the same patches (and stamps) as the fi
 ogxm_patch_bluepad32(${EXTERNAL_DIR})
 ogxm_add_test(test_output_queue test_output_queue.cpp ${BP32}/uni_circular_buffer.c)
 target_include_directories(test_output_queue PRIVATE ${BP32}/include)
+# Custom: a deleted device's timers leave BTstack's run loop list (bluepad32_timer_teardown.diff),
+# with BTstack's real run loop list.
+add_executable(test_timer_teardown timer_teardown/test_timer_teardown.c
+    ${EXTERNAL_DIR}/bluepad32/external/btstack/src/btstack_run_loop.c
+    ${EXTERNAL_DIR}/bluepad32/external/btstack/src/btstack_linked_list.c
+    ${EXTERNAL_DIR}/bluepad32/external/btstack/src/btstack_util.c)
+target_include_directories(test_timer_teardown PRIVATE ${CMAKE_CURRENT_LIST_DIR}/timer_teardown
+    ${BP32}/include ${EXTERNAL_DIR}/bluepad32/external/btstack/src)
+add_test(NAME test_timer_teardown COMMAND test_timer_teardown)
 include(CheckCSourceCompiles)
 set(CMAKE_REQUIRED_FLAGS -m32)
 check_c_source_compiles("int main(void){return 0;}" OGXM_HAVE_M32)
