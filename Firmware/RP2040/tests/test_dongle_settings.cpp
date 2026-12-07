@@ -167,11 +167,11 @@ TEST(version_5_high_tx_power) {
     CHECK(dongle_settings::decode(bytes, sizeof(bytes), s));
     CHECK_EQ(s.high_tx_power, 1);
     CHECK_EQ(s.idle_off_minutes, 15);
-    // a version 4 record (17 bytes) keeps the default: off
+    // a version 4 record (17 bytes) keeps the default: on (since 2026-12-07)
     uint8_t v4[17] = {4};
     v4[16] = 10;
     CHECK(dongle_settings::decode(v4, sizeof(v4), s));
-    CHECK_EQ(s.high_tx_power, 0);
+    CHECK_EQ(s.high_tx_power, 1);
     CHECK_EQ(s.idle_off_minutes, 10);
     // applied live: no restart for this option alone
     dongle_settings::Settings a = dongle_settings::defaults(), b = a;

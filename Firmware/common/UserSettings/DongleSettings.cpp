@@ -35,7 +35,7 @@
 #define OGXM_COMBO_DISABLED_MODES 0
 #endif
 #ifndef OGXM_HIGH_TX_POWER
-#define OGXM_HIGH_TX_POWER 0
+#define OGXM_HIGH_TX_POWER 1  // on since 2026-12-07: the hybrid dropped a DS4 without it
 #endif
 #ifndef OGXM_STATUS_LED_PICO
 #define OGXM_STATUS_LED_PICO 1

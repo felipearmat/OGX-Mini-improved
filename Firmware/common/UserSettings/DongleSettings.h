@@ -22,7 +22,7 @@
  *    OGXM_COMBO_DISABLED_MODES             0    output modes whose button combo is off (bit mask)
  *    OGXM_IDLE_OFF_MINUTES                 15   turn a Bluetooth controller off after this many
  *                                          minutes without input (0 = never, 1-255)
- *    OGXM_HIGH_TX_POWER                    OFF  higher Bluetooth transmit power, where the radio
+ *    OGXM_HIGH_TX_POWER                    ON   higher Bluetooth transmit power, where the radio
  *                                          allows it (the RP2040 + ESP32 hybrid: +9 dBm)
  *
  *    OGXM_STATUS_LED_PICO                  ON   the Pico board's own status LED (a board's RGB LED
