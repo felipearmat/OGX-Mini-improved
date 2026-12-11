@@ -77,8 +77,12 @@ lightbar without picking a mode by hand.
 
 - **Already there:** STEAM mode passes a real DualSense's own report and USB ID through; PS4 mode
   is a complete DualShock 4.
-- **Limits:** a DualSense's audio-based haptics do not travel over Bluetooth, so they cannot be
-  passed on; Xbox pads keep XInput (their native USB protocol is not HID).
+- **Next step (2026-12-11):** STEAM mode already receives the game's DualSense output report and
+  keeps only the motors; the adaptive-trigger effects (and lightbar / player LEDs) in it could go on
+  to a real DualSense (Bluepad32 has the trigger call; the hybrid needs it in the I2C packet).
+  Reference for the effect bytes: esp-ps5 (REFERENCES.md).
+- **Limits:** a DualSense's HD haptics do travel over Bluetooth (report 0x32, 3 kHz PCM; esp-ps5),
+  but a game sends them as USB audio, and the emulated DualSense is HID-only, so they are not passed on; Xbox pads keep XInput (their native USB protocol is not HID).
 - **Useful for:** PCs without Bluetooth, and PCs you want to wake with the controller (the
   adapter already wakes the PC over USB in every mode; see the README).
 

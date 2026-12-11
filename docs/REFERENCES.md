@@ -33,6 +33,15 @@ time a decision leans on it.
 | [SDL `SDL_hidapi_switch.c`](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_switch.c) | `EncodeRumble` and the amplitude tables; `RumbleJoystick` uses fixed frequencies (0x74 / 0x3D, about 150 Hz); `SendJoystickEffect` takes a raw `0x10` packet | The pattern tool's encoder (checked against SDL's codes), what plain-strength hosts send |
 | [RenHDrum](https://github.com/trzz1214/RenHDrum) (Brontide) | HD Rumble generated on the PC in 5 ms sub-packets, sent as raw `0x10` packets every 15 ms through SDL3 | A host to test with; the 15 ms pace |
 
+## USB stack fixes not backported yet
+
+GP2040-CE moved to its own TinyUSB and Pico-PIO-USB forks in 2026-12 (GP2040-CE #1842, #1847). Fixes there that touch code we still run (checked 2026-12-11 against our pins: TinyUSB 94fd883, a 2024-12 tree; Pico-PIO-USB d17f8ef). See TODO, USB.
+
+| Project | What we take from it | Used for |
+|---|---|---|
+| [OpenStickCommunity/tinyusb `gp2040/0.21-ctrl-timeout`](https://github.com/OpenStickCommunity/tinyusb/tree/gp2040/0.21-ctrl-timeout) | 7884ef7: host control transfers time out (`CFG_TUH_CONTROL_XFER_TIMEOUT_MS`, 1500 ms) instead of holding the only control slot while a device NAKs; our `usbh.c` still has "TODO timeout_ms is not supported yet". d4a3c6c (upstream ad7acc8): `dcd_edpt_clear_stall` on an endpoint with a transfer in flight re-issues it with DATA0 instead of leaving it to starve; ours only resets `next_pid`. 5de5c75 / a1244c6: a suspended PIO root port that drops to SE0 is marked disconnected, so the next attach is seen. 53015d3: deferred-ZLP fix for the newer E15 code (our older E15 path is different; bulk IN only) | Candidates: wired USB host (Pico W / Pico 2 W) and every USB output |
+| [OpenStickCommunity/Pico-PIO-USB `fix-rx-enable`](https://github.com/OpenStickCommunity/Pico-PIO-USB/tree/fix-rx-enable) | 303921d: enable the RX decoder after the host's TX, not before: 30283a9 (in our pin) breaks re-plugging a device behind a hub. ba9733c fixes 9be1f3e, which our pin does not have | Candidate: wired host through a hub |
+
 ## Pico SDK fixes (backported to 2.1.0 until v1.4.1; in 2.3.1 since 2026-10-27)
 
 | Project | What we take from it | Used for |
@@ -45,4 +54,5 @@ time a decision leans on it.
 | Project | What we take from it | Used for |
 |---|---|---|
 | [dekuNukem Nintendo_Switch_Reverse_Engineering](https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering) | Switch Pro / Joy-Con reports, subcommands, SPI flash map (stick calibration packing at 0x603D / 0x6046, user calibration at 0x8010) | Switch output, emulated SPI flash |
-| [HandHeldLegend procon2tool](https://github.com/HandHeldLegend/procon2tool), [Nadeflore/switch2-controllers](https://github.com/Nadeflore/switch2-controllers) | Switch 2 Pro / Joy-Con 2 bring-up | Switch 2 pads (USB and BLE) |
+| HandHeldLegend procon2tool (repository removed, 404 since at least 2026-12-11), [Nadeflore/switch2-controllers](https://github.com/Nadeflore/switch2-controllers) | Switch 2 Pro / Joy-Con 2 bring-up | Switch 2 pads (USB and BLE) |
+| [esp-ps5](https://github.com/HamzaYslmn/esp-ps5) (AGPL-3.0: read as protocol notes, no code copied) | DualSense over Bluetooth from an ESP32 with its offsets documented in `AGENTS.md`: the adaptive-trigger effect bytes (Nielk1 modes), the "ready" point after the pad's connect animation (~3.4 s; LEDs sent earlier glitch it), power off with feature report 0x08 `{0x02}`, HD haptics over Bluetooth (report 0x32, 3 kHz PCM) and the speaker (0x36, Opus). Its rumble uses the classic flag (VF0 0x01\|0x02) and not the firmware 2.24+ "improved" one (VF2 0x04), which it found softer; Bluepad32 follows Linux / SDL and uses the improved one. Its v1.6.0 "stuck haptics" fix is about its own audio haptics and does not apply to Bluepad32, whose rumble always ends on a timer (checked 2026-12-11) | Candidate: passing a game's adaptive triggers through in STEAM mode (ROADMAP 3) |
