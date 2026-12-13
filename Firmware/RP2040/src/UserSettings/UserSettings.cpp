@@ -14,6 +14,7 @@
 #include "UserSettings/UserSettings.h"
 #include "Board/ModeIndicator.h"
 #include "UserSettings/ModeCombos.h"
+#include "UserSettings/InputSourceCombo.h"
 #include "USBDevice/DeviceDriver/KBM/KbmSettings.h"
 #include "USBDevice/HostCommand.h"
 #include "Diagnostics/Diagnostics.h"
@@ -457,7 +458,7 @@ HostInputSource UserSettings::get_input_source()
     if (!input_source_loaded_)
     {
         uint8_t stored = 0;
-        if (nvs_tool_.read(INPUT_SOURCE_KEY(), &stored, sizeof(uint8_t)) && stored <= 3)
+        if (nvs_tool_.read(INPUT_SOURCE_KEY(), &stored, sizeof(uint8_t)) && stored <= static_cast<uint8_t>(HostInputSource::N64_GPIO))
         {
             current_input_source_ = static_cast<HostInputSource>(stored);
         }
@@ -474,37 +475,32 @@ void UserSettings::store_input_source(HostInputSource source)
     input_source_loaded_ = true;
 }
 
-static constexpr uint32_t INPUT_SOURCE_COMBO = mode_combos::combo(Gamepad::BUTTON_START | Gamepad::BUTTON_BACK, 0);
 static constexpr unsigned INPUT_SOURCE_CHECK_COUNT = 2500 / 600;  /* 2.5s hold to cycle input source */
 
 bool UserSettings::check_for_input_source_change(Gamepad& gamepad)
 {
-    Gamepad::PadIn gp = gamepad.get_pad_in();
-    uint32_t combo = mode_combos::combo(gp.buttons, gp.dpad);
-    static uint32_t last_combo = 0;
-    static uint8_t hold_count = 0;
-
-    if (combo != INPUT_SOURCE_COMBO)
-    {
-        last_combo = combo;
-        hold_count = 0;
-        return false;
-    }
-    if (last_combo != INPUT_SOURCE_COMBO)
-    {
-        hold_count = 0;
-    }
-    last_combo = INPUT_SOURCE_COMBO;
-    ++hold_count;
-    if (hold_count < INPUT_SOURCE_CHECK_COUNT)
+    /* Custom fix: Start + Back alone, triggers released, from gamepad 0 or, with a GPIO source,
+     * from the USB controller too; released before the next step (UserSettings/InputSourceCombo.h,
+     * MegaCadeDev/OGX-Mini-2026#108). Peeks: the combo check no longer takes an input from the queue. */
+    static input_source_combo::Hold s_hold;
+    const Gamepad::PadIn gp = gamepad.peek_latest_pad_in();
+    bool held = input_source_combo::matches(gp.buttons, gp.dpad, gp.trigger_l, gp.trigger_r);
+    bool from_usb = false;
+    if (!held && get_input_source() != HostInputSource::USB)
+        held = from_usb = input_source_combo::usb_held();
+    if (!s_hold.update(held, INPUT_SOURCE_CHECK_COUNT))
     {
         return false;
     }
-    hold_count = 0;
     DeviceDriverType dr = get_current_driver();
     HostInputSource cur = get_input_source();
     HostInputSource next = HostInputSource::USB;
-    if (dr == DeviceDriverType::PS1PS2)
+    if (from_usb)
+    {
+        /* Custom fix: the USB controller asked while a GPIO port has the input: back to USB. */
+        next = HostInputSource::USB;
+    }
+    else if (dr == DeviceDriverType::PS1PS2)
     {
         next = (cur == HostInputSource::USB) ? HostInputSource::PSX_GPIO : HostInputSource::USB;
     }

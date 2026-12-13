@@ -17,6 +17,7 @@
 #include "pio_usb.h"
 #endif
 #include "UserSettings/UserSettings.h"
+#include "UserSettings/InputSourceCombo.h"
 #include "USBDevice/DeviceDriver/DeviceDriverTypes.h"
 #include "USBHost/HardwareIDs.h"
 
@@ -417,6 +418,13 @@ public:
 				                            (len > 0 && report) ? report[0] : 0, len,
 				                            gp_idx, ht);
 				driver->process_report(*gamepad, address, instance, report, len);
+				if (gp_idx == 0)
+				{
+					/* Custom fix: the USB controller's own Start + Back, seen even when a GPIO input
+					 * source overwrites gamepad 0 (UserSettings/InputSourceCombo.h). */
+					const Gamepad::PadIn in = gamepad->peek_latest_pad_in();
+					input_source_combo::note_usb(in.buttons, in.dpad, in.trigger_l, in.trigger_r);
+				}
 			}
 			break;
 		}
@@ -609,6 +617,10 @@ public:
 			}
 			Interface& iface = device_slot.interfaces[si];
 			const uint8_t cleared_gamepad_idx = iface.gamepad_idx;
+			if (cleared_gamepad_idx == 0)
+			{
+				input_source_combo::clear_usb();  // Custom fix: an unplugged pad holds no combo
+			}
 			if (iface.driver && iface.gamepad)
 			{
 				iface.driver->disconnect_cb(*iface.gamepad, address, instance);

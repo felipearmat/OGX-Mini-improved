@@ -23,6 +23,7 @@
 #include "TaskQueue/TaskQueue.h"
 #include "Gamepad/Gamepad.h"
 #include "UserSettings/UserSettings.h"
+#include "UserSettings/InputSourceCombo.h"
 #include "Board/board_api.h"
 #include "Board/board_api_private/board_api_private.h"
 #include "Board/ogxm_log.h"
@@ -38,6 +39,30 @@ Gamepad _gamepads[MAX_GAMEPADS];
 static std::atomic<bool> s_driver_reboot_pending{false};
 /** Debounce transient PIO USB umount before tearing down the USB device stack. */
 static std::atomic<bool> s_host_teardown_scheduled{false};
+/* Custom fix: the status LED's state outside the input-source blinks (a USB device mounted). */
+static std::atomic<bool> s_host_led{false};
+
+/* Custom fix: blink the status LED once per step of the input source just chosen (USB 1, PS1/PS2 2,
+ * GameCube 3, Dreamcast 4, N64 5; UserSettings/InputSourceCombo.h), then back to its usual state. */
+static void blink_input_source(uint8_t blinks)
+{
+    static uint32_t s_task_id = 0;
+    static uint8_t s_phases_left = 0;
+    if (s_task_id == 0)
+        s_task_id = TaskQueue::Core0::get_new_task_id();
+    TaskQueue::Core0::cancel_delayed_task(s_task_id);
+    s_phases_left = static_cast<uint8_t>(blinks * 2 + 2);  // on / off per blink, then a pause
+    board_api::set_led(false);  // from off, so the first blink shows with a controller mounted
+    TaskQueue::Core0::queue_delayed_task(s_task_id, 200, true, [] {
+        if (s_phases_left == 0) {
+            TaskQueue::Core0::cancel_delayed_task(s_task_id);
+            board_api::set_led(s_host_led.load());
+            return;
+        }
+        --s_phases_left;
+        board_api::set_led(s_phases_left > 1 && (s_phases_left % 2) == 1);
+    });
+}
 constexpr uint32_t HOST_UNMOUNT_DEBOUNCE_MS = 1500;
 constexpr int64_t HOST_LINE_STABLE_US = 40 * 1000;
 constexpr int64_t HOST_MOUNT_TIMEOUT_US = 2500 * 1000;
@@ -166,9 +191,11 @@ void set_gp_check_timer(uint32_t task_id) {
 
     TaskQueue::Core0::queue_delayed_task(task_id, UserSettings::GP_CHECK_DELAY_MS, true,
     [&user_settings] {
-        // Check for input source change (Start+Select when in PS1PS2/GAMECUBE mode)
+        /* Input source change: Start + Back alone, in every output mode (UserSettings/InputSourceCombo.h) */
         if (user_settings.check_for_input_source_change(_gamepads[0])) {
-            // No reboot; input source stored
+            // No reboot; input source stored. Custom fix: the LED shows it.
+            blink_input_source(input_source_combo::blinks_for(
+                static_cast<uint8_t>(user_settings.get_input_source())));
         }
         // Check gamepad inputs for button combo to change usb device driver
         else if (user_settings.check_for_driver_change(_gamepads[0])) {
@@ -185,6 +212,7 @@ void set_gp_check_timer(uint32_t task_id) {
 //Called by tusb host so we know to connect or disconnect usb
 void standard::host_mounted(bool host_mounted) {
     static std::atomic<bool> tud_is_inited = false;
+    s_host_led.store(host_mounted);
     board_api::set_led(host_mounted);
 
     DeviceDriverType dt = DeviceManager::get_instance().get_driver_type();

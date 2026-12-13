@@ -89,6 +89,7 @@ ogxm_add_test(test_bt_shared test_bt_shared.cpp ${FW_COMMON}/UserSettings/UserPr
 target_link_libraries(test_bt_shared PRIVATE fixmath)
 target_compile_definitions(test_bt_shared PRIVATE CONFIG_OGXM_BOARD_PI_PICO2W=1)
 ogxm_add_test(test_idle_motion test_idle_motion.cpp)
+ogxm_add_test(test_input_source_combo test_input_source_combo.cpp)
 target_compile_definitions(test_spin_lock_budget PRIVATE OGXM_FW_SRC="${FW_SRC}")
 
 ogxm_add_test(test_kbm test_kbm.cpp ${FW_SRC}/USBDevice/DeviceDriver/KBM/KbmSettings.cpp ${FW_SRC}/USBDevice/DeviceDriver/KBM/KbmMapper.cpp)
