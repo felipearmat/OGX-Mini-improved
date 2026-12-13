@@ -229,6 +229,18 @@ the plan for them: [ROADMAP.md](ROADMAP.md).
 
 ## Buttons
 
+- **Start + Back held 2.5 s silently moves the input to a GPIO port (boards without Bluetooth).**
+  Upstream code (MegaCadeDev, v1.0.0a6), in our firmware too. `UserSettings::check_for_input_source_change`
+  (run by `OGXMini/Board/Standard.cpp` only: RP2040-Zero, Pico, Pico 2 and the like; not the Pico W /
+  Pico 2 W nor the hybrid) cycles the input USB -> PS1/PS2 -> GameCube -> Dreamcast -> N64 -> USB in
+  every output mode (its comment says PS1PS2 / GameCube only), with no LED or rumble sign, and stores it.
+  The original Xbox's dashboard combo (Back + Start + both triggers; triggers are not buttons, so the
+  combo matches) sets it: reported in MegaCadeDev/OGX-Mini-2026#108 (Talos910, 2026-12-12: RP2040-Zero,
+  OG Xbox, "controller connects, nothing works", survived reflashing, fixed by flash_nuke). Reproduced
+  2026-12-13 with the real `UserSettings` on the virtual adapter: 2.4 s of the dashboard combo ->
+  input source 1 (PS1/PS2), kept after a restart. Not checked on hardware: whether the USB pad can
+  cycle it back (the GPIO poll writes the same gamepad slot). Fix to decide with the user.
+
 - **Hybrid: stray button / stick events with the DS4 idle on its charger** (2026-12-07, the user's
   game PC, hybrid at v1.6.0 / ESP32 v1.6.0-rc2, STEAM mode): 03:06 the left stick X jumped to 194
   for one report; 03:59 R1, L2 (ABS 2) and Start pressed and released together. The Pico 2 W next to
