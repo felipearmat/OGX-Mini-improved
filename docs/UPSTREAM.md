@@ -124,6 +124,7 @@ later fixes reach every board in one PR.
 
 | Commit | Change | Status | Notes |
 |---|---|---|---|
+| 40a73f9 | Input-source combo (Start + Back, `Standard.cpp` boards): matched the original Xbox's dashboard combo (Back + Start + both triggers) and moved the input to the PS1/PS2 port for good; now Start + Back alone, a release between steps, LED blinks, the USB controller can switch back, N64 kept across a restart | todo | Upstream #108 (Talos910, 2026-12-12). Standalone; with `test_input_source_combo`. A board check before the PR. |
 | 802537e | Switch Pro output: L3/R3 swapped | merged #110 | Every pad showed stick clicks inverted in Switch Pro mode. Small, with test. |
 | 3e9aa1e | Switch Pro output: decode host HD rumble properly | merged #116 | Stuck rumble from Steam UI ticks; wrong low-band amplitude. Upstream placed it in `Switch/HdRumble`; the fork follows since the 2026-09-30 sync. |
 | f7fbc48 (delay hook part) | TinyUSB's delay hook (`tusb_time_delay_ms_api`) ran `pio_usb_host_frame()` while the SOF timer ran it too (the reentrancy #154 fixed in the feedback path; the delay runs during every enumeration) | todo | Upstream has the same unguarded call in `Board/board_api.cpp`. One line with #154's `sof_timer_active()`. Not run on hardware yet: send after a wired controller enumerates on a Pico W and a Pico with it. |

@@ -177,6 +177,13 @@ LB = L1; on Joy-Cons, Start = +. The default mode (first boot) is Original Xbox.
   back: one turned off with a tap on its sync button does not call any host back (the same on a
   PC or a Mac), so it needs a sync press to pair again. **Start + L3** for 3 s stops the search for new controllers
   (one rumble, no restart); it starts again when a controller goes away.
+- **Boards without Bluetooth (wired USB controllers only):** **Start + Select alone** (no other
+  button, triggers released) for about 2.5 s moves the controller input from USB to a controller
+  wired to the board's pins (PS1 / PS2, then GameCube, Dreamcast, N64, back to USB; in the PS1 /
+  PS2, GameCube and Dreamcast modes it toggles USB and that port). The status LED blinks once per
+  step (USB 1, PS1 / PS2 2, GameCube 3, Dreamcast 4, N64 5) and the choice is kept, even after
+  flashing. If a USB controller stops responding after it, hold Start + Select on it for 2.5 s to
+  go back to USB.
 - **A single Joy-Con** held sideways (no D-pad): the stick pushed to the edge counts as the D-pad
   in combos; Start = Capture (left Joy-Con) or + (right), LB / RB = SL / SR.
 - **Combos can be turned off** per mode in the web app (adapter option), so a mode can't be

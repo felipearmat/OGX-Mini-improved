@@ -229,18 +229,6 @@ the plan for them: [ROADMAP.md](ROADMAP.md).
 
 ## Buttons
 
-- **Start + Back held 2.5 s silently moves the input to a GPIO port (boards without Bluetooth).**
-  Upstream code (MegaCadeDev, v1.0.0a6), in our firmware too. `UserSettings::check_for_input_source_change`
-  (run by `OGXMini/Board/Standard.cpp` only: RP2040-Zero, Pico, Pico 2 and the like; not the Pico W /
-  Pico 2 W nor the hybrid) cycles the input USB -> PS1/PS2 -> GameCube -> Dreamcast -> N64 -> USB in
-  every output mode (its comment says PS1PS2 / GameCube only), with no LED or rumble sign, and stores it.
-  The original Xbox's dashboard combo (Back + Start + both triggers; triggers are not buttons, so the
-  combo matches) sets it: reported in MegaCadeDev/OGX-Mini-2026#108 (Talos910, 2026-12-12: RP2040-Zero,
-  OG Xbox, "controller connects, nothing works", survived reflashing, fixed by flash_nuke). Reproduced
-  2026-12-13 with the real `UserSettings` on the virtual adapter: 2.4 s of the dashboard combo ->
-  input source 1 (PS1/PS2), kept after a restart. Not checked on hardware: whether the USB pad can
-  cycle it back (the GPIO poll writes the same gamepad slot). Fix to decide with the user.
-
 - **Hybrid: stray button / stick events with the DS4 idle on its charger** (2026-12-07, the user's
   game PC, hybrid at v1.6.0 / ESP32 v1.6.0-rc2, STEAM mode): 03:06 the left stick X jumped to 194
   for one report; 03:59 R1, L2 (ABS 2) and Start pressed and released together. The Pico 2 W next to
@@ -272,6 +260,8 @@ the plan for them: [ROADMAP.md](ROADMAP.md).
 - **Lag felt with the log kept in flash on (the user, 2026-11-06)** — YD-RP2040 hybrid (re-sync build), Joy-Con pair: in a Switch and a PS4 session the Joy-Con (R) fell to 25-60 reports a second for minutes at a time (gaps up to 2.3 s, 18.6 % lost over 43 min in Switch mode), the (L) steady at 88 a second; not tied to rumble (the worst minutes had none, a rumble-heavy stretch was clean). The user felt the same lag on the Pico 2 W once and not in a session without the flash log, so the log in flash is turned off on the dongle until this is understood. The probe does not show flash writes, and one pad clean beside the other does not fit a stall of the whole adapter: next, a session with the log in flash off and the same hand positions (Pico 2 W and hybrid), and the probe marking each flash page write.
 
 ## Closed
+
+- ~~**Start + Back held 2.5 s silently moved the input to a GPIO port (boards without Bluetooth)**~~ — fixed 2026-12-13 (40a73f9, CHANGELOG): the original Xbox's dashboard combo matched it (upstream #108). Left: a check on a board without Bluetooth with a USB host port (LED blinks, the USB controller switching back).
 
 Items fixed or settled, kept a while for reference (the CHANGELOG has the full record of each fix).
 
