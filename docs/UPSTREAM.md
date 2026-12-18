@@ -200,15 +200,18 @@ later fixes reach every board in one PR.
 
 ## Web app (MegaCadeDev/OGX-Mini-2026-WebApp)
 
+The web app fork's history was rewritten on 2026-12-18 to fix the author of 31 commits (same files);
+the hashes below are the new ones. The merged rows were merged from the earlier hashes.
+
 | Commit (OGX-Mini-improved-WebApp) | Change | Status | Notes |
 |---|---|---|---|
-| be79a54 | Output modes: add Wii U, PS4 and STEAM to the mode lists | merged #2 (2026-10-14) | Firmware accepts them; multi-controller builds could not pick Wii U. |
-| 1b964bc | Diagnostics panel and log report (USB), larger receive buffers, packet resync | merged #2 (2026-10-14) | Needs firmware #139. Session / crash display already in the panel (shown once the follow-up firmware PR sends them). |
+| c656a18 | Output modes: add Wii U, PS4 and STEAM to the mode lists | merged #2 (2026-10-14) | Firmware accepts them; multi-controller builds could not pick Wii U. |
+| e161a51 | Diagnostics panel and log report (USB), larger receive buffers, packet resync | merged #2 (2026-10-14) | Needs firmware #139. Session / crash display already in the panel (shown once the follow-up firmware PR sends them). |
 | 508fe48, 3b249fe | Adapter Options panel | todo |
-| 4ae300c and earlier | Status LED panel, mode colour wheel, D-Input/Debug in the mode lists, capabilities, unit / contract tests | todo | After the firmware features they use (rows above). |
-| 5600f85, 9f1b02d | Log report with the adapter's kept log and the log kept in flash; "Keep the log in flash" option in the Diagnostics panel | todo | After the firmware features (GET_LOG, GET_FLASH_LOG). |
-| eeb326f, e95834e | Playwright end-to-end tests against the firmware's virtual adapter | todo | With the virtual adapter. | Goes with the dongle options feature (a0e7cba). `serve.sh` and the README are fork-only. |
-| 6c45e65 (web app) | Touchpad and Motion panel: a box that turns with the controller (prototype) | fork only for now | Needs the fork's diagnostics report (`motion` block); offer with the live motion stream once it exists. |
+| 8af8b70 and earlier | Status LED panel, mode colour wheel, D-Input/Debug in the mode lists, capabilities, unit / contract tests | todo | After the firmware features they use (rows above). |
+| 3e471dc, 4e7069b | Log report with the adapter's kept log and the log kept in flash; "Keep the log in flash" option in the Diagnostics panel | todo | After the firmware features (GET_LOG, GET_FLASH_LOG). |
+| 2cef0b6, 0803c1d | Playwright end-to-end tests against the firmware's virtual adapter | todo | With the virtual adapter. | Goes with the dongle options feature (a0e7cba). `serve.sh` and the README are fork-only. |
+| 9bdf0e4 (web app) | Touchpad and Motion panel: a box that turns with the controller (prototype) | fork only for now | Needs the fork's diagnostics report (`motion` block); offer with the live motion stream once it exists. |
 
 ## Features (offer, upstream may or may not want them)
 
